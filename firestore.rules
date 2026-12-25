@@ -1,0 +1,291 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email == 'manishkumar8476484@gmail.com' &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 40 &&
+        isOptionalString(data, 'email', 160) &&
+        isOptionalString(data, 'photoUrl', 500) &&
+        isOptionalString(data, 'bio', 240) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStreamItem(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 80 &&
+        isOptionalString(data, 'hostAvatar', 500) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.streamUrl is string && data.streamUrl.size() >= 1 && data.streamUrl.size() <= 500 &&
+        isOptionalString(data, 'thumbnailUrl', 500) &&
+        data.viewerCount is int && data.viewerCount >= 0 &&
+        data.likesCount is int && data.likesCount >= 0 &&
+        data.liveActive is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.streamId is string && isValidId(data.streamId) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        isOptionalString(data, 'senderAvatar', 500) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 400 &&
+        isOptionalString(data, 'giftBadge', 40) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidLikeRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.targetId is string && isValidId(data.targetId) &&
+        data.targetType is string && data.targetType in ['stream', 'video', 'short'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReport(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+        data.targetType is string && data.targetType in ['stream', 'video', 'short', 'chat_message', 'user'] &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.targetTitle is string && data.targetTitle.size() >= 1 && data.targetTitle.size() <= 140 &&
+        data.category is string && data.category in [
+          'harassment',
+          'character_attacks',
+          'discrimination',
+          'sexualization',
+          'confidentiality',
+          'endangerment',
+          'impersonation',
+          'uncredited_source',
+          'promotional_spam',
+          'irresponsible_communication',
+          'other'
+        ] &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 1500 &&
+        data.suggestedRung is int && data.suggestedRung >= 1 && data.suggestedRung <= 4 &&
+        data.status is string && data.status in ['submitted', 'under_review', 'resolved', 'dismissed'] &&
+        isOptionalString(data, 'moderatorNote', 500) &&
+        (!('assignedRung' in data) || (data.assignedRung is int && data.assignedRung >= 1 && data.assignedRung <= 4)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEnforcementRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.rung is int && data.rung >= 1 && data.rung <= 4 &&
+        data.eventSummary is string && data.eventSummary.size() >= 1 && data.eventSummary.size() <= 400 &&
+        data.consequence is string && data.consequence.size() >= 1 && data.consequence.size() <= 400 &&
+        isOptionalString(data, 'repairSteps', 400) &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Trusted Admin Registry (read/write denied to clients) ---
+    match /admins/{adminUid} {
+      allow read, write: if false;
+    }
+
+    // --- User Profiles (PII-isolated, owner-only) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'displayName', 'username', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'username', 'email', 'photoUrl', 'bio', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        isOwner(userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username', 'email', 'photoUrl', 'bio', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- Cloud Live Streams ---
+    match /streams/{streamId} {
+      allow get: if isSignedIn() &&
+        isValidId(streamId) &&
+        (existing().liveActive == true || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (resource.data.liveActive == true || resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(streamId) &&
+        isValidStreamItem(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['ownerId', 'hostName', 'title', 'category', 'streamUrl', 'viewerCount', 'likesCount', 'liveActive', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'hostName', 'hostAvatar', 'title', 'category', 'streamUrl', 'thumbnailUrl', 'viewerCount', 'likesCount', 'liveActive', 'createdAt', 'updatedAt']) &&
+        incoming().likesCount == 0;
+
+      allow update: if isSignedIn() &&
+        isValidId(streamId) &&
+        isValidStreamItem(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          // Owner editing metadata or stream status
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['hostName', 'hostAvatar', 'title', 'category', 'streamUrl', 'thumbnailUrl', 'viewerCount', 'liveActive', 'updatedAt'])) ||
+          // Atomic like increment paired with creating /likes/{uid}_{streamId}
+          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            incoming().likesCount == existing().likesCount + 1 &&
+            !exists(/databases/$(database)/documents/likes/$(request.auth.uid + '_' + streamId)) &&
+            existsAfter(/databases/$(database)/documents/likes/$(request.auth.uid + '_' + streamId))) ||
+          // Atomic like decrement paired with deleting /likes/{uid}_{streamId}
+          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            incoming().likesCount == existing().likesCount - 1 &&
+            incoming().likesCount >= 0 &&
+            exists(/databases/$(database)/documents/likes/$(request.auth.uid + '_' + streamId)) &&
+            !existsAfter(/databases/$(database)/documents/likes/$(request.auth.uid + '_' + streamId)))
+        );
+
+      allow delete: if isSignedIn() && isValidId(streamId) && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // --- Stream Live Chat Subcollection ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(streamId) && isValidId(messageId);
+        allow list: if isSignedIn() && resource.data.streamId == streamId;
+
+        allow create: if isSignedIn() &&
+          isValidId(streamId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().streamId == streamId &&
+          incoming().keys().hasAll(['streamId', 'userId', 'senderName', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['streamId', 'userId', 'senderName', 'senderAvatar', 'text', 'giftBadge', 'createdAt']) &&
+          exists(/databases/$(database)/documents/streams/$(streamId));
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(streamId) && isValidId(messageId) && (existing().userId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // --- Duplicate-Proof Likes ({userId}_{targetId}) ---
+    match /likes/{likeId} {
+      allow get: if isSignedIn() && isValidId(likeId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        isValidId(likeId) &&
+        isValidLikeRecord(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        likeId == request.auth.uid + '_' + incoming().targetId &&
+        incoming().keys().hasAll(['userId', 'targetId', 'targetType', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'targetId', 'targetType', 'createdAt']);
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(likeId) && existing().userId == request.auth.uid;
+    }
+
+    // --- Violation Reports (Contributor Covenant 3.0) ---
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'submitted' &&
+        !('moderatorNote' in incoming()) &&
+        !('assignedRung' in incoming()) &&
+        incoming().keys().hasAll(['reporterId', 'targetType', 'targetId', 'targetTitle', 'category', 'description', 'suggestedRung', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['reporterId', 'targetType', 'targetId', 'targetTitle', 'category', 'description', 'suggestedRung', 'status', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+        isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        isAdmin() &&
+        existing().status in ['submitted', 'under_review'] &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'moderatorNote', 'assignedRung', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(reportId) && isAdmin();
+    }
+
+    // --- 4-Rung Enforcement Ladder Standing Records ---
+    match /enforcement_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(recordId) &&
+        isAdmin() &&
+        isValidEnforcementRecord(incoming()) &&
+        incoming().keys().hasAll(['userId', 'rung', 'eventSummary', 'consequence', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'rung', 'eventSummary', 'consequence', 'repairSteps', 'active', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+        isValidId(recordId) &&
+        isAdmin() &&
+        isValidEnforcementRecord(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['rung', 'eventSummary', 'consequence', 'repairSteps', 'active', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(recordId) && isAdmin();
+    }
+  }
+}

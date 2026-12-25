@@ -1,0 +1,33 @@
+┌──────────────────────────────────────────────────────────────────────┐
+│                         PulseStage Android App                       │
+│  ┌────────────────────────────────────────────────────────────────┐  │
+│  │  Auth Gate (Jetpack Credential Manager + Google Sign-In)       │  │
+│  │  • Silent startup attempt  • Visible "Sign in with Google"     │  │
+│  └───────────────────────────────┬────────────────────────────────┘  │
+│                                  ▼ (keyed by signed-in user UID)     │
+│  ┌────────────────────────────────────────────────────────────────┐  │
+│  │  Adaptive Shell (Scaffold + NavigationBar / NavigationRail)    │  │
+│  │  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌───────┐  │  │
+│  │  │ Discover     │ │ Watch & Live │ │ Conduct &    │ │Reports│  │  │
+│  │  │ Stream Feed  │ │ Chat Stage   │ │ 4-Rung Ladder│ │& Prof.│  │  │
+│  │  └──────┬───────┘ └──────┬───────┘ └──────┬───────┘ └───┬───┘  │  │
+│  └─────────┼────────────────┼────────────────┼─────────────┼──────┘  │
+│            └────────────────┴────────┬───────┴─────────────┘         │
+│                                      ▼                               │
+│  ┌────────────────────────────────────────────────────────────────┐  │
+│  │  State & ViewModel Layer (StateFlow + sealed UiState + Results)│  │
+│  │  • FeedViewModel  • WatchViewModel  • ReportsViewModel         │  │
+│  └───────────────────────────────┬────────────────────────────────┘  │
+│                                  ▼                                   │
+│  ┌────────────────────────────────────────────────────────────────┐  │
+│  │  Repository Layer (Fail-fast auth checks + structured errors)  │  │
+│  │  • StreamRepository  • ChatRepository  • ReportRepository      │  │
+│  └───────────────────────────────┬────────────────────────────────┘  │
+└──────────────────────────────────┼───────────────────────────────────┘
+                                   ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│                   Firebase Cloud Backend (Named DB)                  │
+│  • Firebase Auth (Google ID provider)                                │
+│  • Firestore Enterprise (streams, messages, likes, users, reports)   │
+│  • Verified Zero-Trust Security Rules (tested via emulator suite)    │
+└──────────────────────────────────────────────────────────────────────┘

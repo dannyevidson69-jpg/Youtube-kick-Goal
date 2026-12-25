@@ -1,0 +1,338 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile synced after Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name (1..80 chars)."
+        },
+        "username": {
+          "type": "string",
+          "description": "Handle without leading @ (1..40 chars)."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional verified account email (PII, owner-only read)."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional avatar URL (<= 500 chars)."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Optional short profile bio (<= 240 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "username", "createdAt", "updatedAt"]
+    },
+    "StreamItem": {
+      "title": "StreamItem",
+      "description": "Cloud live stream entry discoverable on GOAL Home and Live feeds.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the stream creator."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display name of the stream host (1..80 chars)."
+        },
+        "hostAvatar": {
+          "type": "string",
+          "description": "Optional host avatar URL (<= 500 chars)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Stream title (1..120 chars)."
+        },
+        "category": {
+          "type": "string",
+          "description": "Stream category (1..40 chars)."
+        },
+        "streamUrl": {
+          "type": "string",
+          "description": "HTTPS video stream URL (<= 500 chars)."
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "description": "Optional poster thumbnail URL (<= 500 chars)."
+        },
+        "viewerCount": {
+          "type": "integer",
+          "description": "Non-negative viewer counter."
+        },
+        "likesCount": {
+          "type": "integer",
+          "description": "Non-negative like counter kept in sync with /likes."
+        },
+        "liveActive": {
+          "type": "boolean",
+          "description": "Whether the stream is currently live."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "ownerId",
+        "hostName",
+        "title",
+        "category",
+        "streamUrl",
+        "viewerCount",
+        "likesCount",
+        "liveActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time live chat message posted inside a stream room.",
+      "type": "object",
+      "properties": {
+        "streamId": {
+          "type": "string",
+          "description": "Parent stream document ID."
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of the message author."
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of the sender (1..80 chars)."
+        },
+        "senderAvatar": {
+          "type": "string",
+          "description": "Optional avatar URL (<= 500 chars)."
+        },
+        "text": {
+          "type": "string",
+          "description": "Chat message body (1..400 chars)."
+        },
+        "giftBadge": {
+          "type": "string",
+          "description": "Optional gift badge label (<= 40 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["streamId", "userId", "senderName", "text", "createdAt"]
+    },
+    "LikeRecord": {
+      "title": "LikeRecord",
+      "description": "Per-user duplicate-proof like record keyed as {userId}_{targetId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the user who liked the target."
+        },
+        "targetId": {
+          "type": "string",
+          "description": "ID of the liked stream or video."
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["stream", "video", "short"],
+          "description": "Kind of content liked."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "targetId", "targetType", "createdAt"]
+    },
+    "ViolationReport": {
+      "title": "ViolationReport",
+      "description": "Code of Conduct violation report filed by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "reporterId": {
+          "type": "string",
+          "description": "UID of the user filing the report."
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["stream", "video", "short", "chat_message", "user"],
+          "description": "Type of content or account being reported."
+        },
+        "targetId": {
+          "type": "string",
+          "description": "Identifier of the reported item (1..128 chars)."
+        },
+        "targetTitle": {
+          "type": "string",
+          "description": "Human-readable title or handle of the target (1..140 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "harassment",
+            "character_attacks",
+            "discrimination",
+            "sexualization",
+            "confidentiality",
+            "endangerment",
+            "impersonation",
+            "uncredited_source",
+            "promotional_spam",
+            "irresponsible_communication",
+            "other"
+          ],
+          "description": "Contributor Covenant 3.0 violation category."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed report context (10..1500 chars)."
+        },
+        "suggestedRung": {
+          "type": "integer",
+          "description": "Suggested Contributor Covenant 4-rung enforcement level (1..4)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["submitted", "under_review", "resolved", "dismissed"],
+          "description": "Moderation lifecycle status (submitted on create; admin-only updates)."
+        },
+        "moderatorNote": {
+          "type": "string",
+          "description": "Optional private moderator response (admin-written, <= 500 chars)."
+        },
+        "assignedRung": {
+          "type": "integer",
+          "description": "Optional enforced rung 1..4 (admin-written)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "reporterId",
+        "targetType",
+        "targetId",
+        "targetTitle",
+        "category",
+        "description",
+        "suggestedRung",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EnforcementRecord": {
+      "title": "EnforcementRecord",
+      "description": "Moderator-issued entry on a user's 4-rung enforcement ladder.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the user to whom the enforcement record applies."
+        },
+        "rung": {
+          "type": "integer",
+          "description": "Enforcement ladder rung (1 Warning, 2 Limited Activities, 3 Temporary Suspension, 4 Permanent Ban)."
+        },
+        "eventSummary": {
+          "type": "string",
+          "description": "Description of the incident (1..400 chars)."
+        },
+        "consequence": {
+          "type": "string",
+          "description": "Applied consequence summary (1..400 chars)."
+        },
+        "repairSteps": {
+          "type": "string",
+          "description": "Optional repair expectations (<= 400 chars)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this rung action is currently active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "rung",
+        "eventSummary",
+        "consequence",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only authenticated user profiles (protects PII such as email)."
+    },
+    "/streams/{streamId}": {
+      "schema": { "$ref": "#/entities/StreamItem" },
+      "description": "Live streams visible to signed-in users; edits restricted to owner, atomic like updates, or admin."
+    },
+    "/streams/{streamId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time live chat messages scoped to a stream."
+    },
+    "/likes/{likeId}": {
+      "schema": { "$ref": "#/entities/LikeRecord" },
+      "description": "Composite-keyed ({userId}_{targetId}) duplicate-proof like records."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ViolationReport" },
+      "description": "Contributor Covenant 3.0 violation reports scoped to reporter or admin."
+    },
+    "/enforcement_records/{recordId}": {
+      "schema": { "$ref": "#/entities/EnforcementRecord" },
+      "description": "4-rung enforcement ladder standing records readable by subject user or admin, writable by admin only."
+    }
+  }
+}

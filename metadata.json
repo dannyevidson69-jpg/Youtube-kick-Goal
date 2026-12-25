@@ -1,0 +1,6 @@
+{
+  "name": "GOAL",
+  "description": "Next-generation sports & social video platform featuring trending feeds, immersive shorts, live streams, interactive chat, creator studio, and monetization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
